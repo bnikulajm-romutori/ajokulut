@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ajokulut">
+<meta name="theme-color" content="#1b4f8f">
+<link rel="icon" id="favicon">
+<link rel="apple-touch-icon" id="touchicon">
+<title>Ajokululaskuri</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one narrow working column — route, vehicle, fuel price, then a result plate styled like a Finnish road distance sign. */
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --ink:#14202e; --muted:#5b6878; --line:#d5dbe3;
+  --sign:#1b4f8f; --sign-ink:#ffffff; --yellow:#f2c200; --ok:#1f7a4d; --warn:#a4521b;
+  --field:#f7f9fb;
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f151c; --panel:#18212b; --ink:#e7edf3; --muted:#9aa8b8; --line:#2a3644;
+  --sign:#2563ad; --sign-ink:#ffffff; --yellow:#f2c200; --ok:#4cc48a; --warn:#e3925a; --field:#121a22; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f151c; --panel:#18212b; --ink:#e7edf3; --muted:#9aa8b8; --line:#2a3644;
+  --sign:#2563ad; --sign-ink:#ffffff; --yellow:#f2c200; --ok:#4cc48a; --warn:#e3925a; --field:#121a22; color-scheme:dark}
+html,body{background:var(--bg);color:var(--ink)}
+body{margin:0;font-family:var(--body);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-top:calc(24px + env(safe-area-inset-top,0px));padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+.wrap{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-family:var(--display);font-weight:700;font-size:30px;letter-spacing:.01em;margin:0;text-wrap:balance}
+h1 small{display:block;font-family:var(--body);font-weight:400;font-size:14px;color:var(--muted);letter-spacing:0}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px}
+h2{font-family:var(--display);font-weight:600;font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0}
+label{font-size:13px;font-weight:500;color:var(--muted);display:block;margin-bottom:4px}
+.field{min-width:0}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.inp{display:flex;gap:6px}
+input,select{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:7px;padding:9px 10px;width:100%;min-width:0;box-sizing:border-box}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--sign);outline-offset:1px}
+input.num{font-variant-numeric:tabular-nums}
+button{font:inherit;font-weight:600;cursor:pointer;border-radius:7px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:9px 12px}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--sign);border-color:var(--sign);color:var(--sign-ink);font-family:var(--display);font-size:18px;letter-spacing:.03em;padding:11px 16px}
+button.mic{flex:none;width:42px;padding:0;display:grid;place-items:center}
+button.mic svg{width:18px;height:18px}
+button.mic.on{background:#c62828;border-color:#c62828;color:#fff}
+button.small{font-size:13px;padding:6px 10px;font-weight:500}
+.check{display:flex;align-items:center;gap:8px;font-size:14px}
+.check input{width:auto}
+.note{font-size:13px;color:var(--muted);margin:0}
+.note.err{color:var(--warn)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;padding:6px 10px;border-radius:999px;font-weight:500}
+.chip.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip .x{margin-left:6px;opacity:.6}
+/* result sign */
+.sign{background:var(--sign);color:var(--sign-ink);border-radius:10px;padding:18px 20px;border:3px solid var(--sign);box-shadow:inset 0 0 0 2px rgba(255,255,255,.85);display:flex;flex-direction:column;gap:10px}
+.sign .dest{font-family:var(--display);font-weight:600;font-size:20px;overflow-wrap:anywhere}
+.sign .cost{font-family:var(--display);font-weight:700;font-size:56px;line-height:1;font-variant-numeric:tabular-nums}
+.sign .cost span{font-size:28px;margin-left:4px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;border-top:1px solid rgba(255,255,255,.35);padding-top:10px}
+.facts div{font-variant-numeric:tabular-nums}
+.facts b{display:block;font-family:var(--display);font-size:22px;font-weight:600}
+.facts small{font-size:12px;opacity:.85;text-transform:uppercase;letter-spacing:.06em}
+.tag{display:inline-block;background:var(--yellow);color:#14202e;font-weight:600;font-size:12px;padding:2px 8px;border-radius:4px;align-self:flex-start}
+.install{display:flex;gap:8px;align-items:center}
+.osm{font-size:12px;color:var(--muted)}
+.osm a{color:inherit}
+@media (prefers-reduced-motion:no-preference){.sign{transition:opacity .2s}}
+.busy .sign{opacity:.6}
+</style>
+</head>
+<body>
+
+<div class="wrap" id="app">
+  <header>
+    <h1>Ajokululaskuri<small>Paljonko polttoaine maksaa, kun ajat perille</small></h1>
+      </header>
+
+  <div class="sign" id="result" aria-live="polite">
+    <span class="tag" id="resTag">Esimerkki</span>
+    <div class="dest" id="resDest">Tampere → Helsinki, Mannerheimintie 1</div>
+    <div class="cost" id="resCost">23,21<span>€</span></div>
+    <div class="facts">
+      <div><small>Matka</small><b id="resKm">176 km</b></div>
+      <div><small>Ajoaika</small><b id="resTime">2 h 0 min</b></div>
+      <div><small>Polttoaine</small><b id="resL">11,4 l</b></div>
+      <div><small>Hinta</small><b id="resPrice">2,03 €/l</b></div>
+    </div>
+  </div>
+
+  <section>
+    <h2>Reitti</h2>
+    <div class="field">
+      <label for="from">Lähtöpaikka</label>
+      <div class="inp"><input id="from" placeholder="esim. Hämeenkatu 1, Tampere" autocomplete="street-address"><button class="mic" data-for="from" aria-label="Sanele lähtöpaikka"></button></div>
+    </div>
+    <div class="field">
+      <label for="to">Kohde ja osoite</label>
+      <div class="inp"><input id="to" placeholder="esim. Mannerheimintie 1, Helsinki"><button class="mic" data-for="to" aria-label="Sanele kohde"></button></div>
+    </div>
+    <div class="row">
+      <div class="field"><label for="km">Matka (km, yhteen suuntaan)</label><input id="km" class="num" inputmode="decimal" placeholder="lasketaan reitistä"></div>
+      <div class="field" style="align-self:end"><label class="check"><input type="checkbox" id="round"> Meno-paluu</label></div>
+    </div>
+    <button class="primary" id="calc">Laske kulut</button>
+    <p class="note" id="routeNote">Reitti haetaan avoimesta OpenStreetMap-kartasta. Jos reittiä ei saada, kirjoita matka kilometreinä.</p>
+  </section>
+
+  <section>
+    <h2>Ajoneuvo</h2>
+    <div class="chips" id="vehicles"></div>
+    <div class="row">
+      <div class="field"><label for="vName">Nimi</label><div class="inp"><input id="vName" placeholder="esim. Octavia"><button class="mic" data-for="vName" aria-label="Sanele ajoneuvon nimi"></button></div></div>
+      <div class="field"><label for="vFuel">Polttoaine</label><select id="vFuel"><option value="bensa">Bensiini (95E10)</option><option value="diesel">Diesel</option></select></div>
+      <div class="field"><label for="vCons">Kulutus (l/100 km)</label><div class="inp"><input id="vCons" class="num" inputmode="decimal" placeholder="6,5"><button class="mic" data-for="vCons" aria-label="Sanele kulutus"></button></div></div>
+    </div>
+    <div class="chips"><button class="small" id="vSave">Tallenna ajoneuvo</button><button class="small" id="vNew">Uusi ajoneuvo</button></div>
+  </section>
+
+  <section>
+    <h2>Polttoaineen hinta</h2>
+    <div class="row">
+      <div class="field"><label for="pBensa">Bensiini 95E10 (€/l)</label><input id="pBensa" class="num" inputmode="decimal"></div>
+      <div class="field"><label for="pDiesel">Diesel (€/l)</label><input id="pDiesel" class="num" inputmode="decimal"></div>
+    </div>
+    <div class="chips"><a class="small" href="https://www.polttoaine.net/" target="_blank" rel="noopener" style="color:var(--sign)">Katso keskihinnat polttoaine.netistä</a></div>
+    <p class="note" id="priceNote">Oletushinnat ovat polttoaine.netin keskihintoja 3.12.2026. Muuta ne oman aseman hintoihin, laskuri muistaa ne.</p>
+  </section>
+
+  <p class="osm">Kartta- ja reittitiedot © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMapin tekijät</a>, reititys OSRM.</p>
+</div>
+
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const num=s=>{if(s==null)return NaN;const m=String(s).replace(/\s/g,'').replace(',', '.').match(/-?\d+(\.\d+)?/);return m?parseFloat(m[0]):NaN};
+const fi=(n,d=2)=>n.toLocaleString('fi-FI',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+// ---------- state ----------
+let state=store.get('ajokulut',null)||{
+  from:'',to:'',round:false,
+  vehicles:[{id:'v1',name:'Henkilöauto',fuel:'bensa',cons:6.5}],active:'v1',
+  prices:{bensa:2.03,diesel:2.43,source:'oletus'}
+};
+const save=()=>store.set('ajokulut',state);
+
+$('from').value=state.from||''; $('to').value=state.to||''; $('round').checked=!!state.round;
+$('pBensa').value=fi(state.prices.bensa,3); $('pDiesel').value=fi(state.prices.diesel,3);
+if(state.prices.source&&state.prices.source!=='oletus') $('priceNote').textContent=state.prices.source;
+
+function activeV(){return state.vehicles.find(v=>v.id===state.active)||state.vehicles[0]}
+function renderVehicles(){
+  const box=$('vehicles'); box.textContent='';
+  state.vehicles.forEach(v=>{
+    const b=document.createElement('button'); b.className='chip'+(v.id===state.active?' active':'');
+    b.textContent=`${v.name} · ${v.fuel==='diesel'?'diesel':'bensa'} · ${fi(v.cons,1)} l`;
+    b.onclick=()=>{state.active=v.id;save();renderVehicles();fillVehicle();recalc()};
+    if(state.vehicles.length>1){const x=document.createElement('span');x.className='x';x.textContent='✕';x.title='Poista';
+      x.onclick=e=>{e.stopPropagation();state.vehicles=state.vehicles.filter(z=>z.id!==v.id);if(state.active===v.id)state.active=state.vehicles[0].id;save();renderVehicles();fillVehicle();recalc()};b.appendChild(x)}
+    box.appendChild(b);
+  });
+}
+function fillVehicle(){const v=activeV();$('vName').value=v.name;$('vFuel').value=v.fuel;$('vCons').value=fi(v.cons,1)}
+$('vSave').onclick=()=>{const v=activeV();const c=num($('vCons').value);
+  v.name=$('vName').value.trim()||'Ajoneuvo';v.fuel=$('vFuel').value;if(c>0)v.cons=c;save();renderVehicles();recalc()};
+$('vNew').onclick=()=>{const v={id:'v'+Date.now(),name:'Uusi ajoneuvo',fuel:'bensa',cons:6.5};state.vehicles.push(v);state.active=v.id;save();renderVehicles();fillVehicle();$('vName').focus();$('vName').select()};
+['vFuel','vCons'].forEach(id=>$(id).addEventListener('change',()=>$('vSave').click()));
+renderVehicles();fillVehicle();
+
+['pBensa','pDiesel'].forEach(id=>$(id).addEventListener('input',()=>{
+  const b=num($('pBensa').value),d=num($('pDiesel').value);
+  if(b>0)state.prices.bensa=b; if(d>0)state.prices.diesel=d; state.prices.source='Omat hinnat.';$('priceNote').textContent='Omat hinnat.';save();recalc()}));
+$('round').addEventListener('change',()=>{state.round=$('round').checked;save();recalc()});
+$('km').addEventListener('input',()=>{last.km=num($('km').value);last.min=null;recalc()});
+['from','to'].forEach(id=>$(id).addEventListener('change',()=>{state[id]=$(id).value;save()}));
+
+// ---------- result ----------
+let last={km:null,min:null,label:''};
+function recalc(){
+  const km1=last.km; if(!(km1>0))return;
+  const v=activeV(); const price=v.fuel==='diesel'?state.prices.diesel:state.prices.bensa;
+  const km=km1*(state.round?2:1); const l=km*v.cons/100; const eur=l*price;
+  $('resTag').textContent=state.round?'Meno-paluu':'Yhteen suuntaan';
+  $('resDest').textContent=last.label||($('to').value||'Kohde');
+  $('resCost').firstChild.nodeValue=fi(eur,2);
+  $('resKm').textContent=fi(km,0)+' km';
+  if(last.min!=null){const m=Math.round(last.min*(state.round?2:1));$('resTime').textContent=`${Math.floor(m/60)} h ${m%60} min`}else $('resTime').textContent='–';
+  $('resL').textContent=fi(l,1)+' l';
+  $('resPrice').textContent=fi(price,2)+' €/l';
+}
+
+// ---------- network ----------
+async function getText(url){const r=await fetch(url,{headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('http '+r.status);return await r.text()}
+async function geocode(q){
+  const t=await getText('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=fi&accept-language=fi&q='+encodeURIComponent(q));
+  const j=JSON.parse(t); if(!j.length)throw new Error('notfound:'+q); return {lat:+j[0].lat,lon:+j[0].lon,name:j[0].display_name};
+}
+async function route(a,b){
+  const t=await getText(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`);
+  const j=JSON.parse(t); if(j.code!=='Ok'||!j.routes.length)throw new Error('noroute');
+  return {km:j.routes[0].distance/1000,min:j.routes[0].duration/60};
+}
+const short=s=>s.split(',').slice(0,3).join(',');
+
+$('calc').onclick=async()=>{
+  const from=$('from').value.trim(),to=$('to').value.trim(); state.from=from;state.to=to;save();
+  const note=$('routeNote'); note.classList.remove('err');
+  const manual=num($('km').value);
+  if(!from||!to){ if(manual>0){last={km:manual,min:null,label:to||'Kohde'};recalc();return}
+    note.textContent='Kirjoita lähtöpaikka ja kohde, tai matka kilometreinä.';note.classList.add('err');return}
+  document.body.classList.add('busy'); note.textContent='Haetaan reittiä…';
+  try{
+    const a=await geocode(from); await new Promise(r=>setTimeout(r,1100)); const b=await geocode(to);
+    const r=await route(a,b);
+    last={km:r.km,min:r.min,label:`${from} → ${to}`}; $('km').value=fi(r.km,1);
+    note.textContent=`Reitti: ${short(a.name)} → ${short(b.name)}`;
+    recalc();
+  }catch(e){
+    const m=String(e.message||e);
+    if(m.startsWith('notfound:')) note.textContent=`Osoitetta ”${m.slice(9)}” ei löytynyt. Tarkenna osoitetta (katu, numero, kaupunki).`;
+    else note.textContent='Reittiä ei saatu haettua. Tarkista nettiyhteys tai kirjoita matka kilometreinä.';
+    note.classList.add('err');
+    if(manual>0){last={km:manual,min:null,label:`${from} → ${to}`};recalc()}
+  }finally{document.body.classList.remove('busy')}
+};
+
+
+// ---------- dictation ----------
+const micSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+document.querySelectorAll('.mic').forEach(b=>{b.innerHTML=micSvg;b.hidden=true});
+(()=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SR)return;
+  let rec=null,btn=null,target=null;
+  const clean=t=>target&&target.classList.contains('num')?t.replace(/\s*pilkku\s*/ig,',').replace(/\s/g,''):t;
+  document.querySelectorAll('.mic').forEach(b=>{b.hidden=false;b.onclick=()=>{
+    if(rec){rec.stop();if(btn===b)return}
+    btn=b;target=$(b.dataset.for);target.value='';b.classList.add('on');
+    rec=new SR();rec.lang='fi-FI';rec.interimResults=true;rec.continuous=false;
+    rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;target.value=clean(t.trim())};
+    rec.onerror=e=>{if(e.error==='not-allowed'){document.querySelectorAll('.mic').forEach(m=>m.hidden=true)}};
+    const myB=b,myT=target;
+    rec.onend=()=>{myB.classList.remove('on');myT.dispatchEvent(new Event('change'));myT.dispatchEvent(new Event('input'));rec=null;btn=null};
+    try{rec.start()}catch(e){b.classList.remove('on');rec=null}
+  }});
+})();
+
+// ---------- icon ----------
+function drawIcon(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  g.fillStyle='#1b4f8f';g.beginPath();g.roundRect(8,8,240,240,44);g.fill();
+  g.strokeStyle='#fff';g.lineWidth=8;g.beginPath();g.roundRect(22,22,212,212,34);g.stroke();
+  g.fillStyle='#f2c200';g.beginPath();g.moveTo(128,206);g.bezierCurveTo(70,140,70,60,128,56);g.bezierCurveTo(186,60,186,140,128,206);g.fill();
+  g.fillStyle='#1b4f8f';g.font='bold 64px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('€',128,118);
+  return c.toDataURL('image/png')}
+try{const u=drawIcon();$('favicon').href=u;$('touchicon').href=u}catch(e){}
+})();
+</script>
+</body>
+</html>
